@@ -10,7 +10,7 @@ import Foundation
 /// Códigos de error estandarizados del API de Nexus.
 ///
 /// La aplicación debe traducir estos códigos a mensajes localizados para el usuario.
-public enum APIErrorCode: String, Sendable, Codable, Hashable {
+public enum APIErrorCode: String, Sendable, Codable, Hashable, CaseIterable {
     // MARK: - 400 Bad Request
     
     /// Algún campo no cumple las reglas de validación

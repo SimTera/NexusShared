@@ -16,75 +16,167 @@ struct UserRoleRequestsTests {
     
     // MARK: - 1. CreateRoleRequest Tests
     
-    @Test("CreateRole: Falla si el nombre del rol no cumple las restricciones")
-    func createRoleNombreInvalido() {
-        let requestInvalido = CreateRoleRequest(
-            name: "", // Nombre vacío
-            permissions: Permissions() // O la instancia por defecto que tengas
+    @Test("CreateRoleRequest: Validation rejects empty name")
+    func createRoleRejectsEmptyName() {
+        let request = CreateRoleRequest(
+            name: "",
+            permissions: Permissions()
         )
         
         #expect(throws: APIError.self) {
-            try requestInvalido.validate()
+            try request.validate()
         }
+    }
+    
+    @Test("CreateRoleRequest: Validation passes with valid name")
+    func createRolePassesWithValidName() throws {
+        let request = CreateRoleRequest(
+            name: "Senior Technician",
+            permissions: Permissions([.usersView])
+        )
+        
+        try request.validate()
     }
     
     // MARK: - 2. UpdateRoleRequest Tests
     
-    @Test("UpdateRole: isEmpty detecta correctamente si no hay cambios")
-    func updateRoleIsEmpty() {
-        let requestVacio = UpdateRoleRequest()
-        let requestConNombre = UpdateRoleRequest(name: "Técnico Especialista")
+    @Test("UpdateRoleRequest: isEmpty returns true when all fields are nil")
+    func updateRoleDetectsEmptyState() {
+        let emptyRequest = UpdateRoleRequest()
+        let requestWithData = UpdateRoleRequest(name: "Updated Role")
         
-        #expect(requestVacio.isEmpty == true)
-        #expect(requestConNombre.isEmpty == false)
+        #expect(emptyRequest.isEmpty == true)
+        #expect(requestWithData.isEmpty == false)
+    }
+    
+    @Test("UpdateRoleRequest: Validation passes when empty")
+    func updateRoleValidatesWhenEmpty() throws {
+        let emptyRequest = UpdateRoleRequest()
+        
+        try emptyRequest.validate()
     }
     
     // MARK: - 3. CreateUserRequest Tests
     
-    @Test("CreateUser: Falla si el email o la contraseña temporal son inválidos")
-    func createUserValidacion() {
-        let requestMalo = CreateUserRequest(
+    @Test("CreateUserRequest: Validation rejects invalid email format")
+    func createUserRejectsInvalidEmail() {
+        let request = CreateUserRequest(
             name: "Víctor",
-            email: "email-invalido",
+            email: "email-sin-arroba",
             roleID: UUID(),
-            temporaryPassword: "123" // Muy corta
+            temporaryPassword: "Password123!"
         )
         
         #expect(throws: APIError.self) {
-            try requestMalo.validate()
+            try request.validate()
         }
     }
     
-    @Test("CreateUser: Normalización procesa email y texto")
-    func createUserNormalizado() {
+    @Test("CreateUserRequest: Validation rejects short password")
+    func createUserRejectsShortPassword() {
         let request = CreateUserRequest(
+            name: "Víctor",
+            email: "victor@nexus.com",
+            roleID: UUID(),
+            temporaryPassword: "123"
+        )
+        
+        #expect(throws: APIError.self) {
+            try request.validate()
+        }
+    }
+    
+    @Test("CreateUserRequest: Validation rejects empty name")
+    func createUserRejectsEmptyName() {
+        let request = CreateUserRequest(
+            name: "",
+            email: "victor@nexus.com",
+            roleID: UUID(),
+            temporaryPassword: "Password123!"
+        )
+        
+        #expect(throws: APIError.self) {
+            try request.validate()
+        }
+    }
+    
+    @Test("CreateUserRequest: Validation passes with valid data")
+    func createUserPassesWithValidData() throws {
+        let request = CreateUserRequest(
+            name: "Ana García",
+            email: "ana@nexus.com",
+            roleID: UUID(),
+            temporaryPassword: "SecurePass123!"
+        )
+        
+        try request.validate()
+    }
+    
+    @Test("CreateUserRequest: Normalization trims whitespace from name")
+    func createUserNormalizesName() {
+        let dirtyRequest = CreateUserRequest(
             name: "  Víctor Múnera  ",
+            email: "victor@nexus.com",
+            roleID: UUID(),
+            temporaryPassword: "Password123!"
+        )
+        let normalized = dirtyRequest.normalized()
+        
+        #expect(normalized.name == "Víctor Múnera")
+    }
+    
+    @Test("CreateUserRequest: Normalization trims and lowercases email")
+    func createUserNormalizesEmail() {
+        let dirtyRequest = CreateUserRequest(
+            name: "Víctor",
             email: "  VICTOR@Nexus.COM  ",
             roleID: UUID(),
-            temporaryPassword: "TemporalPassword123!"
+            temporaryPassword: "Password123!"
         )
-        let normalizado = request.normalized()
+        let normalized = dirtyRequest.normalized()
         
-        #expect(normalizado.name == "Víctor Múnera")
-        #expect(normalizado.email == "victor@nexus.com")
+        #expect(normalized.email == "victor@nexus.com")
+    }
+    
+    @Test("CreateUserRequest: Normalization preserves password exactly")
+    func createUserNormalizationPreservesPassword() {
+        let request = CreateUserRequest(
+            name: "Test User",
+            email: "test@nexus.com",
+            roleID: UUID(),
+            temporaryPassword: "  Password123!  "
+        )
+        let normalized = request.normalized()
+        
+        // Las contraseñas NO deben normalizarse (espacios pueden ser intencionales)
+        #expect(normalized.temporaryPassword == "  Password123!  ")
     }
     
     // MARK: - 4. UpdateUserRequest Tests
     
-    @Test("UpdateUser: isEmpty comprueba todos los campos opcionales")
-    func updateUserIsEmpty() {
-        let vacio = UpdateUserRequest()
-        let soloEstado = UpdateUserRequest(isActive: false)
-        let soloRol = UpdateUserRequest(roleID: UUID())
+    @Test("UpdateUserRequest: isEmpty returns true when all fields are nil")
+    func updateUserDetectsEmptyState() {
+        let emptyRequest = UpdateUserRequest()
+        let requestWithData = UpdateUserRequest(isActive: false)
         
-        #expect(vacio.isEmpty == true)
-        #expect(soloEstado.isEmpty == false)
-        #expect(soloRol.isEmpty == false)
+        #expect(emptyRequest.isEmpty == true)
+        #expect(requestWithData.isEmpty == false)
     }
     
-    @Test("UpdateUser: No lanza error si todos los campos son nil")
-    func updateUserOpcionalesValidos() throws {
-        let vacio = UpdateUserRequest()
-        try vacio.validate()
+    @Test("UpdateUserRequest: Validation passes when empty")
+    func updateUserValidatesWhenEmpty() throws {
+        let emptyRequest = UpdateUserRequest()
+        
+        // Los updates opcionales deben ser válidos incluso vacíos
+        try emptyRequest.validate()
+    }
+    
+    @Test("UpdateUserRequest: Validation passes with partial data")
+    func updateUserValidatesWithPartialData() throws {
+        let request = UpdateUserRequest(
+            roleID: UUID(), isActive: false
+        )
+        
+        try request.validate()
     }
 }

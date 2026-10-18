@@ -4,49 +4,89 @@ import Foundation
 
 @Suite("Control de calidad de los DTOs de Autentificacion")
 struct AuthDTOTest {
-    // Herramientas compartidas en la mesa de pruebas
+    // MARK: - Test infraestructure
     let encoder = JSONEncoder()
     let decoder = JSONDecoder()
     
-    // MARK: - 1. Comprobacion de LoginRequest
-    @Test("Login: Falla la validacion si el mail o contraseña estan vacios")
-    func loginWithEmptyDataFail() async throws {
-        let requestNotMail = LoginRequest(email: "  ", password: "Pasword1234!")
-        let requestNotPass = LoginRequest(email: "victor@nexus.com", password: "")
+    // MARK: - 1. LoginRequest Tests.
+    @Test("LoginRequest: Validation rejects empty email")
+    func loginValidationRejectsEmptyEmail() {
+        let request = LoginRequest(email: "  ", password: "Password123!")
         
         #expect(throws: APIError.self) {
-            try requestNotMail.validate()
-        }
-        
-        #expect(throws: APIError.self) {
-            try requestNotPass.validate()
+            try request.validate()
         }
     }
     
-    @Test("Login: La normalización limpia espacios y pasa el email a minúsculas")
-    func loginDataNormal() {
-        let requestDirty = LoginRequest(email: "  VICTOR@Nexus.COM  ", password: "MiPassword123")
-        let requestClean = requestDirty.normalized()
+    @Test("LoginRequest: Validation rejects empty password")
+    func loginValidationRejectsEmptyPassword() {
+        let request = LoginRequest(email: "victor@nexus.com", password: "")
         
-        #expect(requestClean.email == "victor@nexus.com")
-        #expect(requestClean.password == "MiPassword123")
+        #expect(throws: APIError.self) {
+            try request.validate()
+        }
     }
     
-    @Test("Login: Conversión de ida y vuelta a JSON sin pérdidas") // Esto es util cuando ponga los codingkeys para comprobar que no me he equivocado
-    func loginJSONData() throws {
-        let origin = LoginRequest(email: "victor@nexus.com", password: "Password123!")
+    @Test("LoginRequest: Validation passes with valid credentials")
+    func loginValidationPassesWithValidData() throws {
+        let request = LoginRequest(
+            email: "victor@nexus.com",
+            password: "Password123!"
+        )
         
-        // empaquetar JSON y desempaquetar
-        let data = try encoder.encode(origin)
-        let received = try decoder.decode(LoginRequest.self, from: data)
-        
-        #expect(received.email == origin.email)
-        #expect(received.password == origin.password)
+        try request.validate()
     }
     
-    // MARK: - 2. Comprobacion de RefreshRequest
-    @Test("Refresh: Falla si el token no contiene caracteres válidos")
-    func refreshEmptyTokenFail() {
+    @Test("LoginRequest: Normalization trims whitespace from email")
+    func loginNormalizationTrimsEmail() {
+        let dirtyRequest = LoginRequest(
+            email: "  victor@nexus.com  ",
+            password: "MyPassword"
+        )
+        let normalized = dirtyRequest.normalized()
+        
+        #expect(normalized.email == "victor@nexus.com")
+    }
+    
+    @Test("LoginRequest: Normalization converts email to lowercase")
+    func loginNormalizationLowercasesEmail() {
+        let dirtyRequest = LoginRequest(
+            email: "VICTOR@NEXUS.COM",
+            password: "MyPassword"
+        )
+        let normalized = dirtyRequest.normalized()
+        
+        #expect(normalized.email == "victor@nexus.com")
+    }
+    
+    @Test("LoginRequest: Normalization does not modify password")
+    func loginNormalizationPreservesPassword() {
+        let request = LoginRequest(
+            email: "TEST@NEXUS.COM",
+            password: "MyPassword123"
+        )
+        let normalized = request.normalized()
+        
+        #expect(normalized.password == "MyPassword123")
+    }
+    
+    @Test("LoginRequest: JSON serialization preserves data")
+    func loginJSONRoundTrip() throws {
+        let original = LoginRequest(
+            email: "victor@nexus.com",
+            password: "Password123!"
+        )
+        
+        let data = try encoder.encode(original)
+        let decoded = try decoder.decode(LoginRequest.self, from: data)
+        
+        #expect(decoded.email == original.email)
+        #expect(decoded.password == original.password)
+    }
+    
+    // MARK: - 2. RefreshRequest Tests
+    @Test("RefreshRequest: Validation rejects empty token")
+    func refreshValidationRejectsEmptyToken() {
         let request = RefreshRequest(refreshToken: "   ")
         
         #expect(throws: APIError.self) {
@@ -54,9 +94,16 @@ struct AuthDTOTest {
         }
     }
     
+    @Test("RefreshRequest: Validation passes with valid token")
+    func refreshValidationPassesWithValidToken() throws {
+        let request = RefreshRequest(refreshToken: "valid.jwt.token")
+        
+        try request.validate()
+    }
+    
     // MARK: - 3. Comprobacion de ChangePasswordRequest
-    @Test("ChangePassword: Falla si la nueva contraseña es idéntica a la actual")
-    func changePaswordForIdenticFail() {
+    @Test("ChangePasswordRequest: Validation rejects identical passwords")
+    func changePasswordRejectsIdenticalPasswords() {
         let request = ChangePasswordRequest(
             currentPassword: "Password123!",
             newPassword: "Password123!"
@@ -67,14 +114,38 @@ struct AuthDTOTest {
         }
     }
     
-    @Test("ChangePassword: Pasa la validación cuando son distintas y válidas")
-    func changePasswordOtherValidate() throws {
+    @Test("ChangePasswordRequest: Validation passes with different valid passwords")
+    func changePasswordPassesWithDifferentPasswords() throws {
         let request = ChangePasswordRequest(
-            currentPassword: "PasswordVieja123!",
-            newPassword: "PasswordNueva456!"
+            currentPassword: "OldPassword123!",
+            newPassword: "NewPassword456!"
         )
         
         try request.validate()
+    }
+    
+    @Test("ChangePasswordRequest: Validation rejects short new password")
+    func changePasswordRejectsShortNewPassword() {
+        let request = ChangePasswordRequest(
+            currentPassword: "OldPassword123!",
+            newPassword: "Short1"
+        )
+        
+        #expect(throws: APIError.self) {
+            try request.validate()
+        }
+    }
+    
+    @Test("ChangePasswordRequest: Validation rejects new password without numbers")
+    func changePasswordRejectsPasswordWithoutNumbers() {
+        let request = ChangePasswordRequest(
+            currentPassword: "OldPassword123!",
+            newPassword: "NoNumbersHere!"
+        )
+        
+        #expect(throws: APIError.self) {
+            try request.validate()
+        }
     }
 }
 
