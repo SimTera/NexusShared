@@ -142,7 +142,7 @@ struct ResponseDTOTest {
                 "id": "11111111-2222-3333-4444-555555555555",
                 "name": "Administrador",
                 "permissions": ["organization.manage", "users.view", "users.manage", "roles.manage"],
-                "isSystemRole": true,
+                "isSystem": true,
                 "createdAt": "2026-10-12T08:00:00Z"
             }
             """.data(using: .utf8)!
